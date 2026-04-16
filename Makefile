@@ -6,8 +6,7 @@ GOBIN=$(shell go env GOBIN)
 endif
 
 generate: controller-gen
-	$(CONTROLLER_GEN) object crd paths="./pkg/apis/lala/..." output:crd:artifacts:config=crds
-
+	$(CONTROLLER_GEN) object crd paths="./api/v1alpha1/..." output:crd:artifacts:config=config/crds
 kind-image:
 	docker build -t minimal-controller -f cmd/operator/Dockerfile .
 

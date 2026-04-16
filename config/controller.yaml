@@ -57,6 +57,19 @@ rules:
   resources: 
   - lalas
   - lalas/status
+  - leases
+  verbs:
+  - "*"
+- apiGroups: 
+  - coordination.k8s.io
+  resources: 
+  - leases
+  verbs:
+  - "*"
+- apiGroups: 
+  - ""
+  resources: 
+  - events
   verbs:
   - "*"
 ---
