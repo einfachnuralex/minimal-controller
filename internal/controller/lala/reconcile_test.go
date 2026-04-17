@@ -9,7 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	lalav1alpha1 "github.com/einfachnuralex/minimal-controller/pkg/apis/lala/v1alpha1"
+	lalav1alpha1 "github.com/einfachnuralex/minimal-controller/api/v1alpha1"
 )
 
 var _ = Describe("Lala Controller", func() {

@@ -1,4 +1,4 @@
-// Package v1alpha1 contains API Schema definitions for the siit v1alpha1 API group
+// Package v1alpha1 contains API Schema definitions for the lala v1alpha1 API group
 // +kubebuilder:object:generate=true
 // +groupName=lala.psydev.eu
 package v1alpha1
@@ -10,7 +10,6 @@ import (
 )
 
 // GroupName is the name of this API group.
-// This group name is also used as prefixes in resources managed by different SKE components.
 const GroupName = "lala.psydev.eu"
 
 var (
@@ -24,7 +23,7 @@ var (
 	AddToScheme = SchemeBuilder.AddToScheme
 )
 
-// Adds the list of known types to the given scheme.
+// addKnownTypes adds the list of known types to the given scheme.
 func addKnownTypes(scheme *runtime.Scheme) error {
 	scheme.AddKnownTypes(SchemeGroupVersion,
 		&Lala{}, &LalaList{},

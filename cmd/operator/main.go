@@ -1,69 +1,92 @@
 package main
 
 import (
-	"flag"
+	"fmt"
 	"os"
 
-	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
-	// to ensure that exec-entrypoint and run can make use of them.
-	_ "k8s.io/client-go/plugin/pkg/client/auth"
+	"github.com/spf13/cobra"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/healthz"
+	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+	"sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
+	"github.com/einfachnuralex/minimal-controller/api/v1alpha1"
+	"github.com/einfachnuralex/minimal-controller/internal/controller/lala"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
-
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/log/zap"
-	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
-
-	lalacontroller "github.com/einfachnuralex/minimal-controller/internal/controllers/lala"
-	lalav1alpha1 "github.com/einfachnuralex/minimal-controller/pkg/apis/lala/v1alpha1"
 )
 
 var (
-	scheme      = runtime.NewScheme()
-	instance    = flag.String("instance", "", "Instance ID of operator")
-	metricsAddr = flag.String("metrics-bind-address", "0", "The address the metric endpoint binds to.")
-	setupLog    = ctrl.Log.WithName("setup")
+	scheme = runtime.NewScheme()
+	// flags populated by Cobra
+	instance    string
+	metricsAddr string
 )
 
-func init() {
-	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
-	utilruntime.Must(lalav1alpha1.AddToScheme(scheme))
-}
-
 func main() {
-	opts := zap.Options{}
-	opts.BindFlags(flag.CommandLine)
-	flag.Parse()
-
-	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
-
-	if *instance == "" {
-		setupLog.Info("Instance ID must be provided, exiting...")
+	if err := newRootCmd().Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func init() {
+	// Register core k8s types and our API scheme
+	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
+	utilruntime.Must(v1alpha1.AddToScheme(scheme))
+}
+
+func newRootCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "minimal-controller",
+		Short: "A tiny example operator",
+		RunE:  runOperator,
+	}
+	// Flags – same as before but now managed by Cobra
+	cmd.PersistentFlags().StringVar(&instance, "instance", "", "Instance ID of operator (required)")
+	cmd.PersistentFlags().StringVar(&metricsAddr, "metrics-bind-address", "0", "Metrics bind address")
+	_ = cmd.MarkPersistentFlagRequired("instance")
+	// expose version flag
+	cmd.Version = version
+	return cmd
+}
+
+// runOperator contains operator startup, cobra style
+func runOperator(cmd *cobra.Command, _ []string) error {
+	zapOpts := zap.Options{}
+	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&zapOpts)))
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
-		Scheme: scheme,
-		Metrics: metricsserver.Options{
-			BindAddress: *metricsAddr,
-		},
+		Scheme:                 scheme,
+		Metrics:                server.Options{BindAddress: metricsAddr},
+		HealthProbeBindAddress: ":8081",
+		LeaderElection:         true,
+		LeaderElectionID:       "minimal-controller-leader-election",
 	})
 	if err != nil {
-		setupLog.Error(err, "unable to start manager")
-		os.Exit(1)
+		return fmt.Errorf("cannot create manager: %w", err)
 	}
 
-	if err := (&lalacontroller.Reconciler{
-		Name: *instance,
-	}).AddToManager(mgr); err != nil {
-		setupLog.Error(err, "unable to add controller to the manager")
-		os.Exit(1)
+	// Register the Lala controller
+	if err := (&lala.LalaReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Name: instance}).SetupWithManager(mgr); err != nil {
+		return fmt.Errorf("cannot add controller: %w", err)
 	}
 
-	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
-		setupLog.Error(err, "could not start manager")
-		os.Exit(1)
+	// health/readiness probes
+	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
+		return err
 	}
+	if err := mgr.AddReadyzCheck("readyz", healthz.Ping); err != nil {
+		return err
+	}
+
+	return mgr.Start(ctrl.SetupSignalHandler())
 }
+
+// Build‑time variables – set via -ldflags.
+var (
+	version   = "dev"
+	gitCommit = "none"
+	buildDate = "unknown"
+)
