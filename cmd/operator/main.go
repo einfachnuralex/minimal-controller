@@ -52,11 +52,9 @@ func newRootCmd() *cobra.Command {
 	return cmd
 }
 
-// runOperator contains the original operator startup logic.
+// runOperator contains operator startup, cobra style
 func runOperator(cmd *cobra.Command, _ []string) error {
-	// logger – use same zap flags as before
 	zapOpts := zap.Options{}
-	//zapOpts.BindFlags(cmd.Flags())
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&zapOpts)))
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
